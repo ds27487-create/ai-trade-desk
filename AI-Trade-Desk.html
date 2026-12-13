@@ -1,0 +1,581 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0b0e14">
+<title>AI Trade Desk</title>
+<style>
+:root{--bg:#0b0e14;--card:#131824;--card2:#1a2132;--line:#252d42;--tx:#e8ecf5;--mut:#8a94ab;--ac:#2dd4a0;--red:#ff5d6c;--amb:#f5b942;--blue:#6ea8ff}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.5 -apple-system,"Segoe UI","Noto Sans Thai",sans-serif}
+header{position:sticky;top:0;z-index:5;background:rgba(11,14,20,.92);backdrop-filter:blur(10px);border-bottom:1px solid var(--line);padding:10px 14px calc(8px)}
+header h1{margin:0 0 8px;font-size:17px}
+nav{display:flex;gap:6px;overflow-x:auto}
+nav button{flex:1;white-space:nowrap;background:var(--card);color:var(--mut);border:1px solid var(--line);border-radius:10px;padding:8px 10px;font:inherit;font-size:13px;cursor:pointer}
+nav button.on{color:var(--bg);background:var(--ac);border-color:var(--ac);font-weight:600}
+main{max-width:760px;margin:0 auto;padding:14px 14px 80px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:12px}
+.card h2{margin:0 0 10px;font-size:15px}
+.hint{color:var(--mut);font-size:12.5px}
+label{display:block;font-size:12.5px;color:var(--mut);margin:10px 0 4px}
+input,select,textarea{width:100%;background:var(--card2);color:var(--tx);border:1px solid var(--line);border-radius:10px;padding:10px;font:inherit;outline:none}
+input:focus,select:focus,textarea:focus{border-color:var(--ac)}
+textarea{min-height:64px;resize:vertical}
+.row{display:flex;gap:8px}.row>*{flex:1;min-width:0}
+.btn{background:var(--card2);color:var(--tx);border:1px solid var(--line);border-radius:10px;padding:10px 14px;font:inherit;cursor:pointer}
+.btn.pri{background:var(--ac);color:#04140e;border-color:var(--ac);font-weight:700}
+.btn.red{color:var(--red)}
+.btn.sm{padding:5px 9px;font-size:12.5px}
+.btn:disabled{opacity:.5}
+.seg{display:flex;gap:8px}
+.seg button{flex:1;padding:11px;border-radius:10px;border:1px solid var(--line);background:var(--card2);color:var(--mut);font:inherit;font-weight:700;cursor:pointer}
+.seg .long.on{background:rgba(45,212,160,.15);border-color:var(--ac);color:var(--ac)}
+.seg .short.on{background:rgba(255,93,108,.15);border-color:var(--red);color:var(--red)}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.kpi{background:var(--card2);border-radius:10px;padding:9px 10px}
+.kpi b{display:block;font-size:17px}.kpi span{font-size:11.5px;color:var(--mut)}
+.chk{display:flex;gap:10px;align-items:flex-start;padding:9px 0;border-bottom:1px solid var(--line);cursor:pointer}
+.chk:last-child{border:0}
+.chk input{width:20px;height:20px;margin:1px 0 0;accent-color:var(--ac);flex:none}
+.verdict{border-radius:12px;padding:12px 14px;font-weight:600}
+.verdict.ok{background:rgba(45,212,160,.12);border:1px solid var(--ac);color:var(--ac)}
+.verdict.no{background:rgba(255,93,108,.1);border:1px solid var(--red);color:var(--red)}
+.verdict ul{margin:6px 0 0;padding-left:18px;font-weight:400;color:var(--tx)}
+.ai{white-space:pre-wrap;background:var(--card2);border-radius:10px;padding:12px;font-size:14px;max-height:460px;overflow:auto}
+.thumbs{display:flex;gap:8px}.thumb{flex:1;border:1px dashed var(--line);border-radius:10px;min-height:70px;display:flex;align-items:center;justify-content:center;color:var(--mut);font-size:12.5px;cursor:pointer;overflow:hidden;background:var(--card2)}
+.thumb img{width:100%;display:block}
+.tag{display:inline-block;font-size:11.5px;padding:2px 8px;border-radius:99px;background:var(--card2);color:var(--mut)}
+.win{color:var(--ac)}.loss{color:var(--red)}
+.trade{border-top:1px solid var(--line);padding:12px 0}
+.trade:first-child{border:0}
+.bar{height:8px;background:var(--card2);border-radius:9px;overflow:hidden}.bar i{display:block;height:100%;background:var(--ac)}
+.li{display:flex;gap:6px;margin-bottom:6px}.li input{flex:1}
+.warn{background:rgba(245,185,66,.1);border:1px solid var(--amb);color:var(--amb);border-radius:10px;padding:10px 12px;font-size:12.5px;margin-bottom:12px}
+.hide{display:none}
+</style>
+</head>
+<body>
+<header>
+  <h1>🧭 AI Trade Desk</h1>
+  <nav id="nav"></nav>
+</header>
+<main id="app"></main>
+
+<script>
+const $=s=>document.querySelector(s);
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const KEY='aitd_v1';
+const DEF={
+  rules:{market:'XAUUSD',tf:'TF ใหญ่ H4 · TF เข้าไม้ M15',
+    entry:['เทรนด์ TF ใหญ่ไปทางเดียวกับไม้','ราคาอยู่ที่แนวรับ/แนวต้านสำคัญ','มีแท่งเทียนยืนยันก่อนเข้า'],
+    avoid:['ข่าวแรงภายใน 30 นาที','อารมณ์ไม่นิ่ง หรืออยากเอาคืน','สเปรดกว้างผิดปกติ'],
+    riskPct:1,dailyLoss:3,minRR:2,balance:1000,plan:'',slRule:'',tpRule:''},
+  trades:[],set:{key:'',model:'claude-sonnet-5-5'}
+};
+let S;
+try{S=JSON.parse(localStorage.getItem(KEY)||'null')}catch(e){S=null}
+S=Object.assign({},DEF,S||{});S.rules=Object.assign({},DEF.rules,S.rules||{});S.set=Object.assign({},DEF.set,S.set||{});
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+
+const PRE={XAUUSD:{c:100},BTCUSD:{c:1},ETHUSD:{c:1},EURUSD:{c:100000},GBPUSD:{c:100000},AUDUSD:{c:100000},USDJPY:{c:100000,jpy:1}};
+const TABS=[['scan','📡 สแกนตลาด'],['plan','✅ เช็คก่อนเข้า'],['rules','📋 กฎของฉัน'],['log','📒 บันทึก/สถิติ'],['ai','⚙️ ตั้งค่า AI']];
+let tab='scan',dir='long',imgs=[null,null],aiText='',checks={};
+
+function nav(){ $('#nav').innerHTML=TABS.map(([k,t])=>`<button data-t="${k}" class="${k===tab?'on':''}">${t}</button>`).join('') }
+$('#nav').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;tab=b.dataset.t;render()});
+function render(){nav();({scan:pScan,plan:pPlan,rules:pRules,log:pLog,ai:pAI})[tab]();window.scrollTo(0,0)}
+const fmt=(n,d=2)=>isFinite(n)?(+n).toLocaleString('en-US',{maximumFractionDigits:d}):'–';
+const today=()=>new Date().toDateString();
+
+/* ---------- คำนวณแผน ---------- */
+function planCalc(){
+  const R=S.rules,sym=$('#sym').value,P=PRE[sym];
+  const e=parseFloat($('#entry').value),s=parseFloat($('#sl').value),t=parseFloat($('#tp').value);
+  const bal=parseFloat($('#bal').value)||0;
+  const out={sym,e,s,t,bal,reasons:[],ok:false};
+  const have=isFinite(e)&&isFinite(s)&&isFinite(t);
+  if(!have){out.reasons.push('ยังกรอกราคาเข้า / SL / TP ไม่ครบ');return out}
+  const okDir=dir==='long'?(s<e&&e<t):(t<e&&e<s);
+  if(!okDir){out.reasons.push(dir==='long'?'ฝั่ง Long ต้อง SL < ราคาเข้า < TP':'ฝั่ง Short ต้อง TP < ราคาเข้า < SL');return out}
+  out.dSL=Math.abs(e-s);out.dTP=Math.abs(t-e);out.rr=out.dTP/out.dSL;
+  out.risk=bal*R.riskPct/100;
+  const per=P.c*(P.jpy?1/e:1);
+  out.lot=Math.floor(out.risk/(out.dSL*per)*100)/100;
+  out.reward=out.risk*out.rr;
+  if(out.rr<R.minRR)out.reasons.push(`RR ${fmt(out.rr)} ต่ำกว่าขั้นต่ำที่ตั้งไว้ (${R.minRR})`);
+  if(out.lot<=0.0001||out.lot<0.01)out.reasons.push('ระยะ SL กว้างเกินไปสำหรับทุนและ % ความเสี่ยงนี้ (lot ต่ำกว่า 0.01)');
+  const dayPnl=S.trades.filter(x=>x.closedTs&&new Date(x.closedTs).toDateString()===today()).reduce((a,x)=>a+x.r*x.risk,0);
+  out.dayPnl=dayPnl;
+  if(dayPnl<=-bal*R.dailyLoss/100)out.reasons.push(`วันนี้ขาดทุนถึงเพดาน ${R.dailyLoss}% แล้ว หยุดเทรดวันนี้`);
+  const miss=[...R.entry.map((x,i)=>['e'+i,x]),...R.avoid.map((x,i)=>['a'+i,'ไม่มี: '+x])].filter(([k])=>!checks[k]);
+  if(miss.length)out.reasons.push(`เช็คลิสต์ยังไม่ครบ ${miss.length} ข้อ`);
+  out.ok=out.reasons.length===0;
+  return out;
+}
+function paintPlan(){
+  const c=planCalc();
+  $('#kp').innerHTML=[['RR',c.rr?'1 : '+fmt(c.rr):'–'],['Lot',c.lot!=null?fmt(c.lot,2):'–'],['เสี่ยง',c.risk!=null?'$'+fmt(c.risk):'–'],
+    ['ระยะ SL',c.dSL!=null?fmt(c.dSL,5):'–'],['ระยะ TP',c.dTP!=null?fmt(c.dTP,5):'–'],['กำไรถ้าถึง TP',c.reward!=null?'$'+fmt(c.reward):'–']]
+    .map(([a,b])=>`<div class="kpi"><b>${b}</b><span>${a}</span></div>`).join('');
+  const v=$('#vd');
+  if(c.ok)v.innerHTML='<div class="verdict ok">ผ่านเช็คลิสต์ของคุณ<div class="hint" style="margin-top:4px">นี่คือ "ตรงกฎ" ไม่ได้แปลว่าไม้นี้จะชนะ — ส่งให้ AI ช่วยแย้งอีกชั้นก่อนกดเข้า</div></div>';
+  else v.innerHTML=`<div class="verdict no">ยังไม่ควรเข้า<ul>${c.reasons.map(r=>`<li>${esc(r)}</li>`).join('')}</ul></div>`;
+  $('#sv').disabled=!c.ok;
+  return c;
+}
+
+/* ---------- พรอมต์ให้ AI ---------- */
+const SYS='คุณคือผู้ตรวจแผนเทรดที่เป็นกลางและตรงไปตรงมา หน้าที่คือตรวจและแย้งแผนของผู้ใช้ตามกฎที่เขาเขียนไว้เอง ห้ามการันตีผลกำไร ห้ามเชียร์ให้เข้าไม้ ถ้าข้อมูลไม่พอให้บอกว่าไม่พอ และตอบเป็นภาษาไทยกระชับ';
+function buildPrompt(c){
+  const R=S.rules;
+  const lines=[
+    `ช่วยตรวจแผนเทรดนี้ตามกฎของฉัน และแย้งให้เต็มที่`,
+    ``,`## กฎของฉัน`,`ตลาด: ${R.market} · ${R.tf}`,
+    `เงื่อนไขเข้า:`,...R.entry.map((x,i)=>`- ${x} → ${checks['e'+i]?'ตรง':'ยังไม่ตรง/ไม่แน่ใจ'}`),
+    `ต้องไม่มี:`,...R.avoid.map((x,i)=>`- ${x} → ${checks['a'+i]?'ไม่มี':'ยังไม่ยืนยัน'}`),
+    `ความเสี่ยงต่อไม้ ${R.riskPct}% · ขาดทุนสูงสุดต่อวัน ${R.dailyLoss}% · RR ขั้นต่ำ ${R.minRR}`,
+    ``,`## แผนไม้นี้`,
+    `${c.sym} ${dir==='long'?'Long (ซื้อ)':'Short (ขาย)'}`,
+    `เข้า ${isFinite(c.e)?c.e:'?'} · SL ${isFinite(c.s)?c.s:'?'} · TP ${isFinite(c.t)?c.t:'?'}`,
+    c.rr?`RR 1:${fmt(c.rr)} · lot ${fmt(c.lot)} · เสี่ยง $${fmt(c.risk)}`:'',
+    `เหตุผลที่จะเข้า: ${$('#note').value||'(ไม่ได้ระบุ)'}`,
+    `ข่าว/บริบท: ${$('#news').value||'(ไม่ได้ระบุ)'}`,
+    imgs.filter(Boolean).length?`แนบรูปกราฟ ${imgs.filter(Boolean).length} รูป (รูปแรก TF ใหญ่ รูปที่สอง TF เข้าไม้)`:`(ไม่ได้แนบรูป — ถ้าต้องการให้ตรวจกราฟ ฉันจะส่งรูปตามมา)`,
+    ``,`## ตอบตามรูปแบบนี้`,
+    `1. สรุป: เข้า / รอ / ไม่เข้า + เหตุผลหลักสั้นๆ`,
+    `2. ข้อที่ขัดกับกฎของฉัน (ถ้ามี)`,
+    `3. SL วางตรงจุดที่ไอเดียผิดจริงไหม หรือเสี่ยงโดนกวาด`,
+    `4. TP สมเหตุสมผลไหม ติดแนวขวางก่อนถึงหรือเปล่า`,
+    `5. อะไรที่ทำให้ไอเดียนี้ผิด และข่าว/ปัจจัยที่ต้องเช็คก่อนเข้า`,
+    `ห้ามการันตีผลลัพธ์`
+  ];
+  return lines.filter(x=>x!=='' || true).join('\n');
+}
+async function copyText(t){
+  try{await navigator.clipboard.writeText(t);return true}catch(e){
+    const a=document.createElement('textarea');a.value=t;document.body.appendChild(a);a.select();let ok=false;try{ok=document.execCommand('copy')}catch(_){}a.remove();return ok}
+}
+function toB64(f){return new Promise((res,rej)=>{const r=new FileReader();r.onerror=rej;r.onload=()=>{const im=new Image();im.onerror=rej;im.onload=()=>{
+  const k=Math.min(1,1280/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);
+  c.getContext('2d').drawImage(im,0,0,c.width,c.height);const u=c.toDataURL('image/jpeg',.85);res({url:u,b64:u.split(',')[1]})};im.src=r.result};r.readAsDataURL(f)})}
+
+async function askAI(){
+  const c=planCalc();
+  if(!S.set.key){$('#aiout').textContent='ยังไม่ได้ใส่ API key — ไปที่แท็บ "ตั้งค่า AI" หรือใช้ปุ่ม "คัดลอกพรอมต์" แล้วไปวางในแชท Claude แทน';return}
+  const btn=$('#ask');btn.disabled=true;btn.textContent='กำลังวิเคราะห์…';$('#aiout').textContent='';
+  try{
+    const content=[...imgs.filter(Boolean).map(i=>({type:'image',source:{type:'base64',media_type:'image/jpeg',data:i.b64}})),{type:'text',text:buildPrompt(c)}];
+    const r=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',headers:{'content-type':'application/json','x-api-key':S.set.key,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},
+      body:JSON.stringify({model:S.set.model||'claude-sonnet-5-5',max_tokens:1500,system:SYS,messages:[{role:'user',content}]})});
+    const j=await r.json();
+    if(!r.ok)throw new Error((j.error&&j.error.message)||('HTTP '+r.status));
+    aiText=(j.content||[]).map(b=>b.text||'').join('\n').trim();
+    $('#aiout').textContent=aiText;
+  }catch(e){$('#aiout').textContent='เรียก AI ไม่สำเร็จ: '+e.message+'\n\nใช้ปุ่ม "คัดลอกพรอมต์" ไปวางในแชท Claude แทนได้'}
+  btn.disabled=false;btn.textContent='🤖 ให้ AI ตรวจเลย';
+}
+
+/* ---------- หน้า: เช็คก่อนเข้า ---------- */
+function pPlan(){
+  const R=S.rules;
+  $('#app').innerHTML=`
+  <div class="card">
+    <h2>แผนไม้นี้</h2>
+    <div class="row"><div><label>สัญลักษณ์</label><select id="sym">${Object.keys(PRE).map(k=>`<option ${k===R.market?'selected':''}>${k}</option>`).join('')}</select></div>
+    <div><label>ทุนในบัญชี ($)</label><input id="bal" type="number" inputmode="decimal" value="${R.balance}"></div></div>
+    <label>ทิศทาง</label>
+    <div class="seg"><button class="long ${dir==='long'?'on':''}" data-d="long">▲ Long</button><button class="short ${dir==='short'?'on':''}" data-d="short">▼ Short</button></div>
+    <div class="row"><div><label>ราคาเข้า</label><input id="entry" type="number" inputmode="decimal" step="any"></div>
+    <div><label>SL</label><input id="sl" type="number" inputmode="decimal" step="any"></div>
+    <div><label>TP</label><input id="tp" type="number" inputmode="decimal" step="any"></div></div>
+    <div id="kp" class="grid" style="margin-top:12px"></div>
+  </div>
+  <div class="card">
+    <h2>เช็คลิสต์ก่อนกดเข้า</h2>
+    <div class="hint">ติ๊กเฉพาะที่เห็นจริงตอนนี้ ไม่ใช่ที่อยากให้เป็น</div>
+    ${R.entry.map((x,i)=>`<label class="chk"><input type="checkbox" data-k="e${i}" ${checks['e'+i]?'checked':''}><span>${esc(x)}</span></label>`).join('')}
+    ${R.avoid.map((x,i)=>`<label class="chk"><input type="checkbox" data-k="a${i}" ${checks['a'+i]?'checked':''}><span>ยืนยันว่า <b>ไม่มี</b>: ${esc(x)}</span></label>`).join('')}
+  </div>
+  <div id="vd" style="margin-bottom:12px"></div>
+  <div class="card">
+    <h2>ให้ AI ช่วยแย้ง</h2>
+    <label>เหตุผลที่อยากเข้าไม้นี้</label><textarea id="note" placeholder="เช่น ราคาย่อมาแตะ EMA และแนวรับเดิม มีแท่งกลืนกิน"></textarea>
+    <label>ข่าว / บริบทตลาด</label><textarea id="news" placeholder="เช่น 20:30 มีข่าว NFP, สเปรดตอนนี้ 25 จุด"></textarea>
+    <label>รูปกราฟ (แตะเพื่อเลือก — รูป 1 = TF ใหญ่, รูป 2 = TF เข้าไม้)</label>
+    <div class="thumbs"><div class="thumb" data-i="0">${imgs[0]?`<img src="${imgs[0].url}">`:'+ TF ใหญ่'}</div><div class="thumb" data-i="1">${imgs[1]?`<img src="${imgs[1].url}">`:'+ TF เข้าไม้'}</div></div>
+    <input id="file" type="file" accept="image/*" class="hide">
+    <div class="row" style="margin-top:12px"><button class="btn pri" id="ask">🤖 ให้ AI ตรวจเลย</button><button class="btn" id="cp">📋 คัดลอกพรอมต์</button></div>
+    <div class="hint" style="margin-top:8px">ไม่มี API key ก็ใช้ได้: กด "คัดลอกพรอมต์" แล้วไปวางในแชท Claude พร้อมแนบรูปกราฟ</div>
+    <div id="aiout" class="ai" style="margin-top:10px;${aiText?'':'display:none'}">${esc(aiText)}</div>
+  </div>
+  <button class="btn pri" id="sv" style="width:100%;padding:14px">บันทึกแผน และเปิดไม้</button>
+  <div class="hint" style="text-align:center;margin-top:8px">ปุ่มนี้จะกดได้เมื่อผ่านเช็คลิสต์เท่านั้น</div>`;
+  if(prefill){const f=prefill;prefill=null;$('#sym').value=f.sym;$('#entry').value=f.entry;$('#sl').value=f.sl;$('#tp').value=f.tp;if(f.note)$('#note').value=f.note;}
+  paintPlan();
+}
+let pendingSlot=0;
+document.addEventListener('input',e=>{if(tab==='plan'&&e.target.closest('#app')&&/^(entry|sl|tp|bal|sym)$/.test(e.target.id))paintPlan()});
+document.addEventListener('change',e=>{
+  if(tab==='plan'&&e.target.dataset&&e.target.dataset.k){checks[e.target.dataset.k]=e.target.checked;paintPlan()}
+  if(e.target.id==='sym'&&tab==='plan')paintPlan();
+  if(e.target.id==='file'&&e.target.files[0]){toB64(e.target.files[0]).then(o=>{imgs[pendingSlot]=o;const t=document.querySelector(`.thumb[data-i="${pendingSlot}"]`);if(t)t.innerHTML=`<img src="${o.url}">`;e.target.value=''}).catch(()=>alert('อ่านรูปไม่ได้'))}
+});
+document.addEventListener('click',async e=>{
+  const T=e.target;
+  if(tab==='plan'){
+    const d=T.closest('[data-d]');if(d){dir=d.dataset.d;document.querySelectorAll('.seg button').forEach(b=>b.classList.toggle('on',b.dataset.d===dir));paintPlan();return}
+    const th=T.closest('.thumb');if(th){pendingSlot=+th.dataset.i;$('#file').click();return}
+    if(T.id==='cp'){const ok=await copyText(buildPrompt(planCalc()));T.textContent=ok?'✓ คัดลอกแล้ว':'คัดลอกไม่ได้';setTimeout(()=>T.textContent='📋 คัดลอกพรอมต์',1500);return}
+    if(T.id==='ask'){$('#aiout').style.display='block';askAI();return}
+    if(T.id==='sv'){
+      const c=planCalc();if(!c.ok)return;
+      S.trades.unshift({id:Date.now(),ts:Date.now(),sym:c.sym,dir,e:c.e,s:c.s,t:c.t,lot:c.lot,risk:c.risk,rr:c.rr,note:$('#note').value,news:$('#news').value,ai:aiText,r:null,closedTs:null,tag:''});
+      S.rules.balance=c.bal;save();checks={};imgs=[null,null];aiText='';tab='log';render();
+    }
+  }
+});
+
+/* ---------- หน้า: กฎของฉัน ---------- */
+function listEd(key,title,ph){
+  return `<div class="card"><h2>${title}</h2><div id="l_${key}">${S.rules[key].map((x,i)=>`<div class="li"><input data-lk="${key}" data-i="${i}" value="${esc(x)}"><button class="btn sm red" data-del="${key}:${i}">✕</button></div>`).join('')}</div>
+  <button class="btn sm" data-add="${key}">+ เพิ่มข้อ</button><div class="hint" style="margin-top:6px">${ph}</div></div>`;
+}
+function pRules(){
+  const R=S.rules;
+  $('#app').innerHTML=`
+  <div class="warn">ตัวอย่างในช่องเป็นแค่ค่าเริ่มต้น แก้เป็นกฎของคุณเอง ยิ่งเขียนชัด AI ยิ่งตรวจได้แม่น</div>
+  <div class="card"><h2>สไตล์การเทรด</h2>
+    <label>ตลาดหลัก</label><select data-r="market">${Object.keys(PRE).map(k=>`<option ${k===R.market?'selected':''}>${k}</option>`).join('')}</select>
+    <label>TF ที่ใช้</label><input data-r="tf" value="${esc(R.tf)}">
+  </div>
+  ${listEd('entry','เงื่อนไขเข้า (ต้องตรงทุกข้อ)','เขียนให้ตอบได้ว่า "ใช่/ไม่ใช่" เช่น ราคาอยู่เหนือ EMA50 ใน H4')}
+  ${listEd('avoid','ห้ามเข้าเมื่อ... (ต้องไม่มีเลย)','เช่น ก่อนข่าวแรง, เพิ่งแพ้ติดกัน 2 ไม้')}
+  <div class="card"><h2>แผนเทรดของฉัน (ใช้ในโหมด 2)</h2>
+    <div class="hint">เขียนแผนที่คุณใช้จริงด้วยภาษาของคุณ AI จะตรวจตามนี้ ไม่เอาวิธีของตัวเองมาแทน</div>
+    <label>อธิบายแผนโดยรวม</label><textarea data-r="plan" placeholder="เช่น เทรดตามเทรนด์ H4 รอย่อมา EMA50 ใน H1 แล้วเข้าเมื่อมีแท่งกลืนกิน">${esc(R.plan)}</textarea>
+    <label>SL วางที่ไหน</label><input data-r="slRule" value="${esc(R.slRule)}" placeholder="เช่น ใต้ low ของแท่งกลืนกิน - 0.2 ATR">
+    <label>TP ตั้งที่ไหน</label><input data-r="tpRule" value="${esc(R.tpRule)}" placeholder="เช่น แนวต้านถัดไป หรือ RR 1:2 แล้วแต่อันไหนถึงก่อน">
+  </div>
+  <div class="card"><h2>การจัดการเงิน</h2>
+    <div class="row"><div><label>ทุน ($)</label><input type="number" data-r="balance" value="${R.balance}"></div><div><label>เสี่ยงต่อไม้ (%)</label><input type="number" step="0.1" data-r="riskPct" value="${R.riskPct}"></div></div>
+    <div class="row"><div><label>ขาดทุนสูงสุดต่อวัน (%)</label><input type="number" step="0.1" data-r="dailyLoss" value="${R.dailyLoss}"></div><div><label>RR ขั้นต่ำ</label><input type="number" step="0.1" data-r="minRR" value="${R.minRR}"></div></div>
+  </div>`;
+}
+document.addEventListener('input',e=>{
+  if(tab!=='rules')return;const t=e.target;
+  if(t.dataset.r){const k=t.dataset.r;S.rules[k]=t.type==='number'?(parseFloat(t.value)||0):t.value;save()}
+  if(t.dataset.lk){S.rules[t.dataset.lk][+t.dataset.i]=t.value;save()}
+});
+document.addEventListener('change',e=>{if(tab==='rules'&&e.target.dataset.r==='market'){S.rules.market=e.target.value;save()}});
+document.addEventListener('click',e=>{
+  if(tab!=='rules')return;const t=e.target;
+  if(t.dataset.add){S.rules[t.dataset.add].push('');save();pRules()}
+  if(t.dataset.del){const[k,i]=t.dataset.del.split(':');S.rules[k].splice(+i,1);save();pRules()}
+});
+
+/* ---------- หน้า: บันทึก/สถิติ ---------- */
+function stats(){
+  const cl=S.trades.filter(x=>x.r!=null).sort((a,b)=>a.closedTs-b.closedTs);
+  const n=cl.length,w=cl.filter(x=>x.r>0).length,tot=cl.reduce((a,x)=>a+x.r,0);
+  let ls=0,mx=0;cl.forEach(x=>{if(x.r<0){ls++;mx=Math.max(mx,ls)}else ls=0});
+  const l10=cl.slice(-10).reduce((a,x)=>a+x.r,0);
+  const tagged=cl.filter(x=>x.tag),fol=tagged.filter(x=>x.tag==='ตามแผน').length;
+  return{cl,n,w,tot,mx,l10,exp:n?tot/n:0,wr:n?w/n*100:0,fol:tagged.length?fol/tagged.length*100:null};
+}
+function curve(cl){
+  if(cl.length<2)return '<div class="hint">ต้องมีไม้ที่ปิดแล้วอย่างน้อย 2 ไม้ถึงจะแสดงกราฟ</div>';
+  let a=0;const pts=[0,...cl.map(x=>a+=x.r)];const mn=Math.min(...pts),mxv=Math.max(...pts),rg=(mxv-mn)||1,W=300,H=90;
+  const p=pts.map((v,i)=>`${(i/(pts.length-1)*W).toFixed(1)},${(H-(v-mn)/rg*(H-8)-4).toFixed(1)}`).join(' ');
+  const zy=H-(0-mn)/rg*(H-8)-4;
+  return `<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:100px"><line x1="0" x2="${W}" y1="${zy}" y2="${zy}" stroke="#252d42" stroke-dasharray="3"/><polyline fill="none" stroke="#2dd4a0" stroke-width="2" points="${p}"/></svg>`;
+}
+function pLog(){
+  const s=stats();
+  $('#app').innerHTML=`
+  <div class="card"><h2>ความคืบหน้าสู่ 100 ไม้</h2>
+    <div class="bar"><i style="width:${Math.min(100,s.n)}%"></i></div>
+    <div class="hint" style="margin:6px 0 12px">ปิดแล้ว ${s.n}/100 ไม้ — น้อยกว่านี้ยังสรุปไม่ได้ว่าระบบมี edge จริง</div>
+    <div class="grid">
+      <div class="kpi"><b>${s.n?fmt(s.wr,0)+'%':'–'}</b><span>อัตราชนะ</span></div>
+      <div class="kpi"><b class="${s.exp>0?'win':s.exp<0?'loss':''}">${s.n?fmt(s.exp,2)+'R':'–'}</b><span>กำไรเฉลี่ย/ไม้</span></div>
+      <div class="kpi"><b class="${s.tot>0?'win':s.tot<0?'loss':''}">${s.n?fmt(s.tot,1)+'R':'–'}</b><span>รวมทั้งหมด</span></div>
+      <div class="kpi"><b>${s.n?fmt(s.l10,1)+'R':'–'}</b><span>10 ไม้ล่าสุด</span></div>
+      <div class="kpi"><b>${s.n?s.mx:'–'}</b><span>แพ้ติดสูงสุด</span></div>
+      <div class="kpi"><b>${s.fol==null?'–':fmt(s.fol,0)+'%'}</b><span>ทำตามแผน</span></div>
+    </div>
+    <div style="margin-top:12px">${curve(s.cl)}</div>
+  </div>
+  <div class="card"><h2>ไม้ทั้งหมด</h2>
+  ${S.trades.length?S.trades.map(tradeHTML).join(''):'<div class="hint">ยังไม่มีไม้ — ไปที่ "เช็คก่อนเข้า" เพื่อวางแผนไม้แรก</div>'}
+  </div>
+  <div class="card"><h2>สำรองข้อมูล</h2><div class="row"><button class="btn" id="exp">⬇ ดาวน์โหลดข้อมูล</button><button class="btn" id="imp">⬆ นำเข้าข้อมูล</button></div>
+  <input type="file" id="impf" accept=".json" class="hide"><div class="hint" style="margin-top:6px">ข้อมูลเก็บในเบราว์เซอร์เครื่องนี้ ล้างข้อมูลเบราว์เซอร์แล้วหาย ควรสำรองเป็นระยะ</div></div>`;
+}
+function tradeHTML(x){
+  const d=new Date(x.ts).toLocaleString('th-TH',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
+  const head=`<b>${esc(x.sym)}</b> <span class="${x.dir==='long'?'win':'loss'}">${x.dir==='long'?'▲ Long':'▼ Short'}</span> <span class="tag">${d}</span>`;
+  const body=`<div class="hint">เข้า ${x.e} · SL ${x.s} · TP ${x.t} · RR 1:${fmt(x.rr)} · lot ${fmt(x.lot)}</div>${x.note?`<div class="hint">💬 ${esc(x.note)}</div>`:''}`;
+  const ai=x.ai?`<details><summary class="hint" style="cursor:pointer">ดูคำตอบ AI</summary><div class="ai" style="margin-top:6px">${esc(x.ai)}</div></details>`:'';
+  let end;
+  if(x.r==null){
+    end=`<div class="hint" style="margin-top:8px">ผลเป็นอย่างไร?</div>
+    <div class="row" style="margin-top:4px"><select data-tag="${x.id}"><option>ตามแผน</option><option>ขยับ SL</option><option>เข้าก่อนสัญญาณ</option><option>ออกก่อนกำหนด</option></select></div>
+    <div class="row" style="margin-top:6px"><button class="btn sm red" data-res="${x.id}:-1">โดน SL (−1R)</button><button class="btn sm" data-res="${x.id}:0">เสมอตัว</button><button class="btn sm" style="color:var(--ac)" data-res="${x.id}:${+(x.rr).toFixed(2)}">ถึง TP (+${fmt(x.rr)}R)</button></div>
+    <div class="row" style="margin-top:6px"><input type="number" step="any" placeholder="หรือใส่ผลเป็น R เอง" data-cr="${x.id}"><button class="btn sm" data-crb="${x.id}">บันทึก</button><button class="btn sm red" data-rm="${x.id}">ลบ</button></div>`;
+  }else end=`<div style="margin-top:6px"><b class="${x.r>0?'win':x.r<0?'loss':''}">${x.r>0?'+':''}${fmt(x.r,2)}R</b> <span class="tag">${esc(x.tag||'')}</span> <button class="btn sm red" data-rm="${x.id}" style="float:right">ลบ</button></div>`;
+  return `<div class="trade">${head}${body}${ai}${end}</div>`;
+}
+function closeTrade(id,r){
+  const x=S.trades.find(t=>t.id==id);if(!x||!isFinite(r))return;
+  const sel=document.querySelector(`[data-tag="${id}"]`);x.r=r;x.tag=sel?sel.value:'';x.closedTs=Date.now();save();pLog();
+}
+document.addEventListener('click',e=>{
+  if(tab!=='log')return;const t=e.target;
+  if(t.dataset.res){const[id,r]=t.dataset.res.split(':');closeTrade(id,parseFloat(r))}
+  if(t.dataset.crb){const v=parseFloat(document.querySelector(`[data-cr="${t.dataset.crb}"]`).value);closeTrade(t.dataset.crb,v)}
+  if(t.dataset.rm){if(confirm('ลบไม้นี้?')){S.trades=S.trades.filter(x=>x.id!=t.dataset.rm);save();pLog()}}
+  if(t.id==='exp'){const b=new Blob([JSON.stringify(S,null,1)],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='ai-trade-desk-backup.json';a.click()}
+  if(t.id==='imp')$('#impf').click();
+});
+document.addEventListener('change',e=>{
+  if(e.target.id==='impf'&&e.target.files[0]){const r=new FileReader();r.onload=()=>{try{const j=JSON.parse(r.result);if(!j.rules||!Array.isArray(j.trades))throw 0;S=Object.assign({},DEF,j);save();pLog();alert('นำเข้าแล้ว')}catch(_){alert('ไฟล์ไม่ถูกต้อง')}};r.readAsText(e.target.files[0])}
+});
+
+/* ---------- หน้า: ตั้งค่า AI ---------- */
+function pAI(){
+  $('#app').innerHTML=`
+  <div class="card"><h2>วิธีใช้ AI มี 2 แบบ</h2>
+    <p><b>แบบที่ 1 — คัดลอกพรอมต์ (ฟรี ไม่ต้องตั้งค่า)</b><br><span class="hint">กดปุ่ม "คัดลอกพรอมต์" ในหน้าเช็คก่อนเข้า แล้วไปวางในแชท Claude พร้อมแนบรูปกราฟ</span></p>
+    <p><b>แบบที่ 2 — ให้เว็บเรียก AI ตรงๆ</b><br><span class="hint">ต้องมี Anthropic API key (คิดเงินตามการใช้งาน แยกจากแพ็กเกจแชท) ใส่ด้านล่าง</span></p>
+  </div>
+  <div class="card"><h2>API key</h2>
+    <div class="warn">key เก็บในเบราว์เซอร์เครื่องนี้เท่านั้น อย่าใส่ถ้าใช้เครื่องที่คนอื่นใช้ร่วม และอย่าแชร์หน้าจอที่โชว์ key ควรตั้งวงเงินใช้งานรายเดือนต่ำๆ ใน console ของ Anthropic</div>
+    <label>API key</label><input id="k" type="password" placeholder="sk-ant-..." value="${esc(S.set.key)}" autocomplete="off">
+    <label>โมเดล</label><input id="m" value="${esc(S.set.model)}">
+    <div class="row" style="margin-top:12px"><button class="btn pri" id="ks">บันทึก</button><button class="btn red" id="kc">ลบ key</button></div>
+  </div>
+  <div class="card"><h2>ข้อควรจำ</h2><div class="hint">AI ในเว็บนี้ตรวจแผนตามกฎที่คุณเขียนเอง ไม่ได้เห็นราคาสดหรือข่าวเอง และไม่ได้ทำนายอนาคต ผลกำไรขึ้นกับว่ากฎของคุณมี edge จริงไหม ซึ่งดูได้จากสถิติหลัง 100 ไม้ ไม่ใช่จากคำตอบ AI รายไม้</div></div>`;
+}
+document.addEventListener('click',e=>{
+  if(tab!=='ai')return;
+  if(e.target.id==='ks'){S.set.key=$('#k').value.trim();S.set.model=$('#m').value.trim()||'claude-sonnet-5-5';save();e.target.textContent='✓ บันทึกแล้ว';setTimeout(()=>e.target.textContent='บันทึก',1200)}
+  if(e.target.id==='kc'){S.set.key='';save();pAI()}
+});
+
+/* ---------- สแกนตลาดสด ---------- */
+const SYMS={BTCUSDT:{n:'BTC/USDT',pre:'BTCUSD',dp:1},ETHUSDT:{n:'ETH/USDT',pre:'ETHUSD',dp:2},PAXGUSDT:{n:'ทอง (PAXG ≈ XAUUSD)',pre:'XAUUSD',dp:2}};
+const TFS=[['1d','D1'],['4h','H4'],['1h','H1'],['15m','M15']];
+const HOSTS=['https://api.binance.com','https://data-api.binance.vision'];
+let scanMode=1,simgs=[null,null],spend=0,snap=null,scanSym='BTCUSDT',scanAI='',scanNews='',scanOff=0,prefill=null,scanBusy=false;
+async function bj(path){let err;for(const h of HOSTS){try{const r=await fetch(h+path);if(r.ok)return await r.json();err=new Error('HTTP '+r.status)}catch(e){err=e}}throw err}
+const ema=(a,n)=>{const k=2/(n+1);let e=a[0];const o=[e];for(let i=1;i<a.length;i++){e=a[i]*k+e*(1-k);o.push(e)}return o};
+function rsi(c,n){n=n||14;let g=0,l=0;for(let i=1;i<=n;i++){const d=c[i]-c[i-1];if(d>0)g+=d;else l-=d}g/=n;l/=n;let r=100-100/(1+g/(l||1e-9));for(let i=n+1;i<c.length;i++){const d=c[i]-c[i-1];g=(g*(n-1)+Math.max(d,0))/n;l=(l*(n-1)+Math.max(-d,0))/n;r=100-100/(1+g/(l||1e-9))}return r}
+function atr(k,n){n=n||14;const tr=[];for(let i=1;i<k.length;i++)tr.push(Math.max(k[i].h-k[i].l,Math.abs(k[i].h-k[i-1].c),Math.abs(k[i].l-k[i-1].c)));let a=tr.slice(0,n).reduce((x,y)=>x+y,0)/n;for(let i=n;i<tr.length;i++)a=(a*(n-1)+tr[i])/n;return a}
+function pivots(k,w){w=w||3;const hi=[],lo=[];for(let i=w;i<k.length-w;i++){let h=true,l=true;for(let j=1;j<=w;j++){if(k[i].h<=k[i-j].h||k[i].h<=k[i+j].h)h=false;if(k[i].l>=k[i-j].l||k[i].l>=k[i+j].l)l=false}if(h)hi.push({i,p:k[i].h});if(l)lo.push({i,p:k[i].l})}return{hi,lo}}
+function analyze(k){
+  const closed=k.slice(0,-1),c=closed.map(x=>x.c),last=c[c.length-1];
+  const E20=ema(c,20).pop(),E50=ema(c,50).pop(),E200=ema(c,200).pop();
+  let trend='side';if(last>E50&&E20>E50&&E50>E200)trend='up';else if(last<E50&&E20<E50&&E50<E200)trend='down';
+  const pv=pivots(closed,3),h=pv.hi.slice(-2),l=pv.lo.slice(-2);let st='ผสม';
+  if(h.length==2&&l.length==2){if(h[1].p>h[0].p&&l[1].p>l[0].p)st='HH/HL (ขาขึ้น)';else if(h[1].p<h[0].p&&l[1].p<l[0].p)st='LH/LL (ขาลง)'}
+  const sup=pv.lo.map(x=>x.p).filter(p=>p<last).sort((a,b)=>b-a).slice(0,3);
+  const res=pv.hi.map(x=>x.p).filter(p=>p>last).sort((a,b)=>a-b).slice(0,3);
+  return{last,e20:E20,e50:E50,e200:E200,trend,trendTh:{up:'ขึ้น',down:'ลง',side:'ไซด์เวย์/ผสม'}[trend],struct:st,rsi:rsi(c),atr:atr(closed),sup,res,recent:c.slice(-8)};
+}
+const KR={BTCUSDT:'XBTUSD',ETHUSDT:'ETHUSD',PAXGUSDT:'PAXGUSD'},KRI={'1d':1440,'4h':240,'1h':60,'15m':15};
+async function krakenKlines(sym,iv){
+  const r=await fetch(`https://api.kraken.com/0/public/OHLC?pair=${KR[sym]}&interval=${KRI[iv]}`);
+  if(!r.ok)throw new Error('HTTP '+r.status);const j=await r.json();
+  if(j.error&&j.error.length)throw new Error(j.error.join(','));
+  const k=Object.keys(j.result).find(x=>x!=='last');return j.result[k].map(x=>[x[0]*1000,x[1],x[2],x[3],x[4],x[6]]);
+}
+async function loadData(sym){
+  let e1,e2;
+  try{
+    const [tk,...ks]=await Promise.all([bj('/api/v3/ticker/24hr?symbol='+sym),...TFS.map(t=>bj(`/api/v3/klines?symbol=${sym}&interval=${t[0]}&limit=300`))]);
+    return{src:'Binance',price:+tk.lastPrice,chg:+tk.priceChangePercent,ks};
+  }catch(e){e1=e}
+  try{
+    const ks=await Promise.all(TFS.map(t=>krakenKlines(sym,t[0])));
+    const m=ks[3],price=+m[m.length-1][4],ref=+m[Math.max(0,m.length-97)][4];
+    return{src:'Kraken',price,chg:(price/ref-1)*100,ks};
+  }catch(e){e2=e}
+  throw new Error(`ต่อ Binance ไม่ได้ (${e1&&e1.message}) และ Kraken ไม่ได้ (${e2&&e2.message})`);
+}
+async function doScan(){
+  scanBusy=true;$('#scan').disabled=true;$('#scan').textContent='กำลังดึงข้อมูล…';
+  try{
+    const d=await loadData(scanSym),tfs={};
+    TFS.forEach((t,i)=>{const arr=d.ks[i].map(x=>({t:x[0],o:+x[1],h:+x[2],l:+x[3],c:+x[4],v:+x[5]}));if(arr.length<210)throw new Error('ข้อมูล '+t[1]+' ไม่พอ');tfs[t[1]]=analyze(arr)});
+    snap={sym:scanSym,src:d.src,price:d.price,chg:d.chg,ts:Date.now(),tfs};scanAI='';
+    snap.base=baseline(snap);snap.ctx=await getCtx(scanSym);
+  }catch(e){snap=null;$('#sres').innerHTML=`<div class="verdict no" style="margin-top:12px">ดึงข้อมูลไม่สำเร็จ<ul><li>${esc(e.message)}</li><li>ลองสลับ Wi-Fi/ข้อมูลมือถือ ปิด VPN หรือส่วนขยายที่บล็อกเว็บ แล้วกดสแกนใหม่</li><li>ทดสอบ: เปิด <b>api.kraken.com/0/public/Time</b> ในเบราว์เซอร์เดียวกัน ถ้าเปิดไม่ได้ แสดงว่าเครือข่ายนี้บล็อกอยู่</li></ul></div>`}
+  scanBusy=false;const b=$('#scan');if(b){b.disabled=false;b.textContent='📡 สแกนตอนนี้'}
+  if(snap)paintScan();
+}
+async function getCtx(sym){
+  const c={};const tj=async u=>{const r=await fetch(u);if(!r.ok)throw 0;return r.json()};
+  await Promise.all([
+    sym!=='PAXGUSDT'?tj('https://api.alternative.me/fng/?limit=1').then(j=>{c.fng=j.data[0].value+' ('+j.data[0].value_classification+')'}).catch(()=>{}):0,
+    sym!=='PAXGUSDT'?tj('https://fapi.binance.com/fapi/v1/premiumIndex?symbol='+sym).then(j=>{c.fund=(+j.lastFundingRate*100).toFixed(4)+'%'}).catch(()=>{}):0,
+    tj('https://nfs.faireconomy.media/ff_calendar_thisweek.json').then(j=>{const now=Date.now();c.news=j.filter(x=>x.country==='USD'&&(x.impact==='High'||x.impact==='Medium')).map(x=>({t:new Date(x.date).getTime(),title:x.title,imp:x.impact,f:x.forecast,p:x.previous})).filter(x=>x.t>now-2*3600e3&&x.t<now+36*3600e3).sort((a,b)=>a.t-b.t).slice(0,8)}).catch(()=>{})
+  ]);return c;
+}
+function baseline(s){
+  const T=s.tfs,R=S.rules,p=s.price,A=T.H1.atr,why=[];let act='wait';
+  if(T.H4.trend==='up'&&T.H1.trend==='up'&&T.D1.trend!=='down')act='long';
+  else if(T.H4.trend==='down'&&T.H1.trend==='down'&&T.D1.trend!=='up')act='short';
+  else why.push('TF ใหญ่ไม่ไปทางเดียวกัน (D1/H4/H1) — ไม่มีทิศทางชัด');
+  if(act==='long'&&T.H1.rsi>72){act='wait';why.push(`RSI H1 ${fmt(T.H1.rsi,0)} สูงเกิน เสี่ยงซื้อไล่ราคา รอย่อก่อน`)}
+  if(act==='short'&&T.H1.rsi<28){act='wait';why.push(`RSI H1 ${fmt(T.H1.rsi,0)} ต่ำเกิน เสี่ยงขายไล่ราคา รอเด้งก่อน`)}
+  const out={act,why,note:[]};
+  if(act==='wait')return out;
+  const L=act==='long',lv=L?T.H1.sup[0]:T.H1.res[0];
+  let sl=lv!=null?(L?lv-0.2*A:lv+0.2*A):(L?p-1.5*A:p+1.5*A);
+  let d=Math.abs(p-sl);
+  if(d<0.8*A){sl=L?p-0.8*A:p+0.8*A;d=0.8*A;out.note.push('แนวรับ/ต้านใกล้เกินไป ใช้ 0.8×ATR เป็น SL กันโดนกวาด')}
+  if(d>3*A){sl=L?p-3*A:p+3*A;d=3*A;out.note.push('แนวเดิมไกลเกิน ใช้ 3×ATR เป็นเพดาน SL')}
+  const tp=L?p+R.minRR*d:p-R.minRR*d;
+  const blk=(L?T.H4.res.concat(T.H1.res):T.H4.sup.concat(T.H1.sup)).filter(x=>L?(x>p&&x<tp):(x<p&&x>tp)).sort((a,b)=>L?a-b:b-a)[0];
+  if(blk!=null)out.note.push(`มีแนว ${blk.toFixed(SYMS[s.sym].dp)} ขวางก่อนถึง TP — ถ้าไม่ทะลุ RR จริงจะต่ำกว่าที่ตั้ง`);
+  Object.assign(out,{entry:p,sl,tp});return out;
+}
+function snapText(s){
+  const dp=SYMS[s.sym].dp,f=x=>(+x).toFixed(dp);
+  return `${s.sym} ราคาล่าสุด ${f(s.price)} (24ชม. ${fmt(s.chg,2)}%) ข้อมูล ณ ${new Date(s.ts).toLocaleString('th-TH')} จาก ${s.src||'Binance'}\n`+
+  Object.entries(s.tfs).map(([k,t])=>`${k}: เทรนด์ ${t.trendTh} · โครงสร้าง ${t.struct} · EMA20 ${f(t.e20)} / EMA50 ${f(t.e50)} / EMA200 ${f(t.e200)} · RSI ${fmt(t.rsi,0)} · ATR ${f(t.atr)} · แนวรับ ${t.sup.map(f).join(', ')||'-'} · แนวต้าน ${t.res.map(f).join(', ')||'-'} · ปิด 8 แท่งล่าสุด ${t.recent.map(f).join(' → ')}`).join('\n');
+}
+function ctxText(c){
+  if(!c)return '';const L=[];
+  if(c.fng)L.push('Fear&Greed (คริปโต): '+c.fng);
+  if(c.fund)L.push('Funding rate ล่าสุด: '+c.fund);
+  if(c.news&&c.news.length)L.push('ข่าว USD ที่กระทบแรง/ปานกลางใน 36 ชม.: '+c.news.map(n=>`${new Date(n.t).toLocaleString('th-TH',{weekday:'short',hour:'2-digit',minute:'2-digit'})} ${n.title} [${n.imp}]${n.f?' คาด '+n.f:''}${n.p?' ก่อนหน้า '+n.p:''}`).join(' ; '));
+  else if(c.news)L.push('ไม่พบข่าว USD แรง/ปานกลางใน 36 ชม. ข้างหน้า');
+  return L.join('\n');
+}
+function scanPrompt(){return scanMode===2?scanPrompt2():scanPrompt1()}
+function scanPrompt2(){
+  const R=S.rules,s=snap,ni=simgs.filter(Boolean).length,num=a=>a.map((x,i)=>`${i+1}. ${x}`).join('\n')||'(ไม่มี)';
+  return [`ฉันมีแผนเทรดของตัวเอง ช่วยตรวจว่ากราฟตอนนี้ "ตรงตามเงื่อนไขของแผนฉัน" ครบหรือยัง ห้ามเอากลยุทธ์ของคุณมาแทนแผนฉัน ถ้ากฎข้อไหนคลุมเครือจนตัดสินไม่ได้ให้บอกว่าตัดสินไม่ได้เพราะอะไร`,``,
+  `## แผนของฉัน`,R.plan||'(ไม่ได้เขียนอธิบายเพิ่ม)',`ตลาดหลัก: ${R.market} · ${R.tf}`,
+  `เงื่อนไขเข้า (ต้องครบทุกข้อ):`,num(R.entry),`ต้องไม่มีสิ่งเหล่านี้:`,num(R.avoid),
+  `วาง SL: ${R.slRule||'(ไม่ได้ระบุ)'}`,`ตั้ง TP: ${R.tpRule||'(ไม่ได้ระบุ)'}`,`เสี่ยง ${R.riskPct}% ต่อไม้ · RR ขั้นต่ำ ${R.minRR}`,``,
+  `## ข้อมูลตลาดสด (คำนวณจากแท่งเทียนที่ปิดแล้ว)`,snapText(s),``,
+  ctxText(s.ctx)?`## ข้อมูลประกอบ (ดึงอัตโนมัติ)\n`+ctxText(s.ctx)+`\n`:'',
+  ni?`แนบรูปกราฟ ${ni} รูป ใช้ตรวจแท่งเทียน/แพทเทิร์นที่เงื่อนไขกล่าวถึง`:`(ไม่ได้แนบรูป — เงื่อนไขที่ต้องดูแท่งเทียน/แพทเทิร์นให้ตอบว่า "ตัดสินไม่ได้ ต้องดูรูป")`,``,
+  `## ข่าว/บริบทที่ฉันรู้เพิ่ม`,scanNews||'(ไม่ได้ระบุ)',``,
+  `## ตอบตามรูปแบบนี้`,
+  `1. ตรวจทีละข้อ: เงื่อนไขเข้าแต่ละข้อ → ✅ ตรง / ❌ ไม่ตรง / ❓ ตัดสินไม่ได้ พร้อมหลักฐานจากข้อมูล (อ้างตัวเลขหรือสิ่งที่เห็นในรูป)`,
+  `2. ข้อห้ามแต่ละข้อ → ไม่มี / มี / ไม่แน่ใจ พร้อมหลักฐาน`,
+  `3. สรุป: "ตรงแผนครบ เข้าได้ตามแผน" หรือ "ยังไม่ครบ" ถ้ายังไม่ครบให้บอกว่าขาดข้อไหน และต้องเห็นอะไรที่ราคาเท่าไหร่ถึงจะครบ`,
+  `4. ถ้าครบ: จุดเข้า SL TP ตามวิธีวาง SL/TP ที่ฉันเขียน (ถ้าฉันไม่ได้ระบุ ให้บอกว่าไม่ได้ระบุ แล้วเสนอและแยกชัดว่าเป็นข้อเสนอของคุณ)`,
+  `5. จุดที่แผนของฉันอาจพลาดในสภาพตลาดตอนนี้ (บอกตรงๆ แต่ไม่ต้องเปลี่ยนแผน)`,
+  `ห้ามการันตีผล และห้ามแต่งข้อมูลที่ไม่ได้ให้ไว้`,
+  `บรรทัดสุดท้ายต้องเป็น JSON บรรทัดเดียว ไม่มีปีกกาซ้อน: PLAN: {"action":"long|short|wait","entry":ตัวเลข,"sl":ตัวเลข,"tp":ตัวเลข,"entry_ok":[ตามลำดับเงื่อนไขเข้า 1=ตรง 0=ไม่ตรงหรือตัดสินไม่ได้],"avoid_clear":[ตามลำดับข้อห้าม 1=ไม่มีแน่ใจ 0=มีหรือไม่แน่ใจ]} (ถ้าเงื่อนไขไม่ครบให้ action เป็น wait และ entry/sl/tp เป็น 0)`
+  ].filter(x=>x!=='').join('\n');
+}
+function scanPrompt1(){
+  const R=S.rules,s=snap,dp=SYMS[s.sym].dp,b=s.base,ni=simgs.filter(Boolean).length;
+  return [`คุณคือเพื่อนเทรดเดอร์มืออาชีพของฉัน ช่วยดูตลาดนี้ เลือกวิธีเทรดที่เหมาะกับกราฟตอนนี้ แล้วบอกว่าเข้าหรือรอ`,``,
+  `## ข้อมูลตลาดสด (คำนวณจากแท่งเทียนที่ปิดแล้ว)`,snapText(s),``,
+  ctxText(s.ctx)?`## ข้อมูลประกอบ (ดึงอัตโนมัติ)\n`+ctxText(s.ctx)+`\n`:'',
+  `## แผนจากสูตรคณิตศาสตร์ล้วน (ไม่ใช่ AI) เพื่อใช้เทียบ`,
+  b.act==='wait'?`รอ: ${b.why.join('; ')}`:`${b.act==='long'?'Long':'Short'} เข้า ${b.entry.toFixed(dp)} SL ${b.sl.toFixed(dp)} TP ${b.tp.toFixed(dp)} ${b.note.join('; ')}`,``,
+  ni?`แนบรูปกราฟ ${ni} รูป ให้ดูรูปแบบแท่งเทียนและแพทเทิร์นจากรูปประกอบด้วย`:`(ไม่ได้แนบรูปกราฟ — ถ้าต้องการให้ดูแพทเทิร์นจากรูป ฉันจะแนบให้)`,``,
+  `## กฎของฉัน`,`เงื่อนไขเข้า: ${R.entry.join(' | ')}`,`ห้ามเข้าเมื่อ: ${R.avoid.join(' | ')}`,`เสี่ยง ${R.riskPct}% ต่อไม้ · RR ขั้นต่ำ ${R.minRR}`,``,
+  `## ข่าว/บริบทที่ฉันรู้เพิ่ม`,scanNews||'(ไม่ได้ระบุ)',``,
+  `## ชุดวิธีเทรด (playbook) ให้เลือกวิธีที่เข้ากับกราฟตอนนี้ที่สุด`,
+  `A. เทรนด์ย่อรอจังหวะ: ตามเทรนด์ TF ใหญ่ รอราคาย่อมาแนวรับ/ต้านหรือ EMA แล้วมีแท่งยืนยัน`,
+  `B. เบรกเอาต์แล้วรีเทสต์: ทะลุแนวสำคัญ รอกลับมาทดสอบแล้วเข้า`,
+  `C. เทรดในกรอบ: ราคาเด้งในกรอบ เข้าที่ขอบกรอบ ออกอีกขอบ`,
+  `D. กลับตัว: แท่งเทียน/แพทเทิร์นกลับตัวที่แนวสำคัญ ร่วมกับ RSI ผิดปกติ`,
+  `E. ไม่เล่น: โครงสร้างไม่ชัด ราคากลางอากาศ ใกล้ข่าวแรง หรือ TF ขัดกัน`,``,
+  `## ตอบตามรูปแบบนี้`,
+  `1. วิธีที่เลือก (A–E) และเหตุผลสั้นๆ ที่เหมาะกับกราฟตอนนี้ รวมแท่งเทียน/แพทเทิร์นที่เห็น`,
+  `2. คำแนะนำ: เข้าเลย / รอเงื่อนไข / ไม่เล่น — ถ้ารอ ให้ระบุราคาและสัญญาณที่ต้องเห็นก่อนเข้าให้ชัด`,
+  `3. แผน: จุดเข้า SL TP พร้อมเหตุผลของแต่ละจุด`,
+  `4. อะไรที่ทำให้ไอเดียผิด และแผนสำรอง`,
+  `5. ความมั่นใจ (ต่ำ/กลาง/สูง) และสิ่งที่ฉันต้องเช็คเองก่อนเข้า (ข่าว สเปรด ราคาโบรกเกอร์)`,
+  `ถ้าสัญญาณไม่ชัดให้เลือก E และตอบ "ไม่เล่น" อย่าฝืนหาจุดเข้า ห้ามการันตีผล และห้ามแต่งข้อมูลที่ไม่ได้ให้ไว้`,
+  `บรรทัดสุดท้ายต้องเป็น JSON บรรทัดเดียว ไม่มีปีกกาซ้อน: PLAN: {"action":"long|short|wait","setup":"A|B|C|D|E","entry":ตัวเลข,"sl":ตัวเลข,"tp":ตัวเลข,"confidence":"low|mid|high"} (ถ้า action เป็น wait ให้ใส่ entry/sl/tp เป็น 0)`
+  ].filter(x=>x!=='').join('\n');
+}
+function parsePlan(t){const m=t.match(/PLAN:\s*(\{[^}]*\})/);if(!m)return null;try{const j=JSON.parse(m[1]);return j}catch(e){return null}}
+function paintScan(){
+  const s=snap;if(!s)return;const dp=SYMS[s.sym].dp,f=x=>(+x).toFixed(dp),b=s.base;
+  const arrow=t=>t==='up'?'<span class="win">▲ ขึ้น</span>':t==='down'?'<span class="loss">▼ ลง</span>':'<span class="tag">ไซด์เวย์</span>';
+  $('#sres').innerHTML=`
+  <div class="kpi" style="margin-top:12px"><b>${f(s.price)} <span class="${s.chg>=0?'win':'loss'}" style="font-size:13px">${s.chg>=0?'+':''}${fmt(s.chg,2)}%</span></b><span>${SYMS[s.sym].n} · ข้อมูลจาก ${s.src} · ${new Date(s.ts).toLocaleTimeString('th-TH')}</span></div>
+  <table style="width:100%;border-collapse:collapse;margin-top:10px;font-size:13px"><tr class="hint"><td></td><td>เทรนด์</td><td>RSI</td><td>ATR</td><td>รับ/ต้านใกล้สุด</td></tr>
+  ${Object.entries(s.tfs).map(([k,t])=>`<tr style="border-top:1px solid var(--line)"><td style="padding:7px 4px"><b>${k}</b></td><td>${arrow(t.trend)}</td><td>${fmt(t.rsi,0)}</td><td>${f(t.atr)}</td><td class="hint">${t.sup[0]!=null?f(t.sup[0]):'-'} / ${t.res[0]!=null?f(t.res[0]):'-'}</td></tr>`).join('')}</table>
+  ${scanMode===2?'':'<h2 style="margin-top:16px">แผนจากสูตร (ไม่ใช้ AI)</h2>'}
+  ${scanMode===2?'':b.act==='wait'?`<div class="verdict no">รอก่อน<ul>${b.why.map(w=>`<li>${esc(w)}</li>`).join('')}</ul></div>`:
+  `<div class="verdict ok">${b.act==='long'?'▲ Long':'▼ Short'}: เข้า ${f(b.entry)} · SL ${f(b.sl)} · TP ${f(b.tp)}<ul>${b.note.map(w=>`<li>${esc(w)}</li>`).join('')||'<li>ทิศทาง D1/H4/H1 ไปทางเดียวกัน</li>'}</ul></div>`}
+  <h2 style="margin-top:16px">ข้อมูลประกอบอัตโนมัติ</h2>
+  <div class="hint" style="white-space:pre-wrap">${esc(ctxText(s.ctx))||'ดึงข่าว/ข้อมูลประกอบอัตโนมัติไม่ได้ในเครือข่ายนี้ — พิมพ์ข่าวที่รู้ในช่องด้านล่างแทน'}${s.ctx&&!s.ctx.news?'\n(ดึงปฏิทินข่าวไม่ได้ ตรวจข่าวเองก่อนเข้าไม้)':''}</div>
+  <h2 style="margin-top:16px">${scanMode===2?'ให้ AI ตรวจตามแผนของฉัน':'ให้ AI วิเคราะห์ประกอบ'}</h2>
+  <label>รูปกราฟ (ไม่บังคับ — ให้ AI ดูแท่งเทียนและแพทเทิร์นจากรูปด้วย)</label>
+  <div class="thumbs"><div class="thumb sthumb" data-i="0">${simgs[0]?`<img src="${simgs[0].url}">`:'+ TF ใหญ่'}</div><div class="thumb sthumb" data-i="1">${simgs[1]?`<img src="${simgs[1].url}">`:'+ TF เข้าไม้'}</div></div>
+  <input id="sfile" type="file" accept="image/*" class="hide">
+  <label>ข่าว / บริบทที่คุณรู้ (ถ้ามี)</label><textarea id="snews" placeholder="เช่น 20:30 ข่าว CPI, ราคาเพิ่งทะลุแนวต้านเมื่อวาน">${esc(scanNews)}</textarea>
+  <div class="row" style="margin-top:10px"><button class="btn pri" id="sai">🤖 ให้ AI วิเคราะห์</button><button class="btn" id="scp">📋 คัดลอกพรอมต์</button></div>
+  <div id="saiout" class="ai" style="margin-top:10px;${scanAI?'':'display:none'}">${esc(scanAI)}</div>
+  <div class="row" style="margin-top:12px;align-items:flex-end"><div><label>ส่วนต่างราคาโบรกเกอร์ (บวก/ลบ)</label><input id="soff" type="number" step="any" value="${scanOff}"></div><button class="btn pri" id="sgo" style="flex:1.4">ส่งไปเช็คก่อนเข้า →</button></div>
+  <div class="hint" style="margin-top:6px">ราคา Binance อาจต่างจากกราฟในโบรกเกอร์ (เช่น ทอง PAXG กับ XAUUSD) ดูราคาจริงในโบรกเกอร์ แล้วใส่ส่วนต่างนี้เพื่อเลื่อนจุดเข้า/SL/TP ให้ตรงกัน ${scanMode===2?'โหมดนี้ใช้เฉพาะแผนที่ AI ตรวจตามกฎของคุณ และจะติ๊กเช็คลิสต์ให้ตามผลตรวจ':'ถ้ามีคำตอบ AI ที่มีแผน จะใช้แผนของ AI ไม่เช่นนั้นใช้แผนจากสูตร'}</div>`;
+}
+function pScan(){
+  $('#app').innerHTML=`<div class="card"><h2>📡 สแกนตลาดสด</h2>
+  <div class="hint">ดึงราคาและแท่งเทียน D1 / H4 / H1 / M15 จาก Binance คำนวณเทรนด์ แนวรับแนวต้าน RSI ATR แล้วให้ AI วิเคราะห์ประกอบ เว็บทำงานตอนคุณกดสแกนเท่านั้น ไม่ได้เฝ้าตลาดตอนปิดหน้านี้ และไม่ได้ส่งออเดอร์ให้</div>
+  <div class="seg" style="margin-top:12px"><button class="${scanMode===1?'long on':'long'}" data-m="1">🧭 โหมด 1: AI เลือกวิธี</button><button class="${scanMode===2?'long on':'long'}" data-m="2">📋 โหมด 2: ตรวจตามแผนฉัน</button></div>
+  <div class="hint" style="margin-top:6px">${scanMode===1?'AI เลือกวิธีเทรด (A–E) ที่เหมาะกับกราฟ แล้วบอกจุดเข้า SL TP':'AI ตรวจว่ากราฟตอนนี้ตรงเงื่อนไขในแท็บ "กฎของฉัน" ครบไหม ไม่เอาวิธีของตัวเองมาแทน'}</div>
+  <label>สินทรัพย์</label><select id="ssym">${Object.entries(SYMS).map(([k,v])=>`<option value="${k}" ${k===scanSym?'selected':''}>${v.n}</option>`).join('')}</select>
+  <button class="btn pri" id="scan" style="width:100%;margin-top:12px">📡 สแกนตอนนี้</button><div id="sres"></div></div>`;
+  if(snap&&snap.sym===scanSym)paintScan();
+}
+document.addEventListener('change',e=>{
+  if(tab==='scan'&&e.target.id==='sfile'&&e.target.files[0]){const slot=spend;toB64(e.target.files[0]).then(o=>{simgs[slot]=o;const el=document.querySelector(`.sthumb[data-i="${slot}"]`);if(el)el.innerHTML=`<img src="${o.url}">`;e.target.value=''}).catch(()=>alert('อ่านรูปไม่ได้'))}
+});
+document.addEventListener('change',e=>{if(tab==='scan'&&e.target.id==='ssym'){scanSym=e.target.value;snap=null;scanAI='';pScan()}});
+document.addEventListener('input',e=>{if(tab!=='scan')return;if(e.target.id==='snews')scanNews=e.target.value;if(e.target.id==='soff')scanOff=parseFloat(e.target.value)||0});
+document.addEventListener('click',async e=>{
+  if(tab!=='scan')return;const t=e.target;
+  const mb=t.closest('[data-m]');if(mb){scanMode=+mb.dataset.m;scanAI='';pScan();return}
+  if(t.id==='scan'&&!scanBusy)doScan();
+  const st=t.closest('.sthumb');if(st){spend=+st.dataset.i;$('#sfile').click()}
+  if(t.id==='scp'&&snap){const ok=await copyText(scanPrompt());t.textContent=ok?'✓ คัดลอกแล้ว (อย่าลืมแนบรูปในแชท)':'คัดลอกไม่ได้';setTimeout(()=>t.textContent='📋 คัดลอกพรอมต์',1500)}
+  if(t.id==='sai'&&snap){
+    const o=$('#saiout');o.style.display='block';
+    if(!S.set.key){o.textContent='ยังไม่ได้ใส่ API key — ไปที่แท็บ "ตั้งค่า AI" หรือกด "คัดลอกพรอมต์" ไปวางในแชท Claude แทน';return}
+    t.disabled=true;t.textContent='กำลังวิเคราะห์…';o.textContent='';
+    try{
+      const r=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',headers:{'content-type':'application/json','x-api-key':S.set.key,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},
+        body:JSON.stringify({model:S.set.model||'claude-sonnet-5-5',max_tokens:1800,system:SYS,messages:[{role:'user',content:[...simgs.filter(Boolean).map(i=>({type:'image',source:{type:'base64',media_type:'image/jpeg',data:i.b64}})),{type:'text',text:scanPrompt()}]}]})});
+      const j=await r.json();if(!r.ok)throw new Error((j.error&&j.error.message)||('HTTP '+r.status));
+      scanAI=(j.content||[]).map(b=>b.text||'').join('\n').trim();o.textContent=scanAI;
+    }catch(err){o.textContent='เรียก AI ไม่สำเร็จ: '+err.message+'\n\nใช้ปุ่ม "คัดลอกพรอมต์" ไปวางในแชท Claude แทนได้'}
+    t.disabled=false;t.textContent='🤖 ให้ AI วิเคราะห์';
+  }
+  if(t.id==='sgo'&&snap){
+    let pl=scanAI?parsePlan(scanAI):null;const b=snap.base,off=scanOff||0;let src='AI',ck={};
+    const bad=!pl||![pl.entry,pl.sl,pl.tp].every(x=>isFinite(+x));
+    if(scanMode===2){
+      if(!scanAI){alert('ให้ AI ตรวจตามแผนก่อน แล้วค่อยส่งไปเช็ค');return}
+      if(pl&&pl.action==='wait'){alert('AI ตรวจแล้วเงื่อนไขตามแผนของคุณยังไม่ครบ จึงไม่ส่งแผนไปเช็ค ดูข้อที่ขาดในคำตอบ AI');return}
+      if(bad){alert('อ่านแผนจากคำตอบ AI ไม่ได้ ลองกดให้ AI ตรวจใหม่');return}
+      (pl.entry_ok||[]).forEach((v,i)=>{if(+v===1)ck['e'+i]=true});(pl.avoid_clear||[]).forEach((v,i)=>{if(+v===1)ck['a'+i]=true});src='AI ตรวจตามแผนคุณ (ติ๊กเช็คลิสต์ให้ ตรวจซ้ำกับกราฟด้วย)';
+    }else if(bad||pl.action==='wait'){
+      if(pl&&pl.action==='wait'){alert('AI แนะนำให้ "รอ" ตอนนี้ ไม่ได้ส่งแผนไปเช็ค — ถ้าอยากลองเองให้กรอกในหน้าเช็คก่อนเข้า');return}
+      if(b.act==='wait'){alert('ตอนนี้ทั้งสูตรและ AI ไม่มีแผนเข้าไม้ แนะนำให้รอ');return}
+      pl={action:b.act,entry:b.entry,sl:b.sl,tp:b.tp};src='สูตร';
+    }
+    const dp=SYMS[snap.sym].dp;dir=pl.action==='short'?'short':'long';
+    prefill={sym:SYMS[snap.sym].pre,entry:(+pl.entry+off).toFixed(dp),sl:(+pl.sl+off).toFixed(dp),tp:(+pl.tp+off).toFixed(dp),note:`${pl.setup?'วิธี '+pl.setup+' · ':''}แผนจาก${src} (สแกน ${new Date(snap.ts).toLocaleTimeString('th-TH')})`};
+    aiText=scanAI;checks=ck;tab='plan';render();
+  }
+});
+
+render();
+</script>
+</body>
+</html>
